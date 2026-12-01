@@ -59,6 +59,7 @@ import {images} from '../../assets/constants/images';
 import {makeStyles, useTheme} from '../theme/useTheme';
 import {useUserContext} from '../context/UserContext';
 import {usePlan} from '../context/PlanContext';
+import {useFeedbackPrompt} from '../context/FeedbackPromptContext';
 import ConsentScreen from '../components/shared/ConsentScreen';
 import {ROOM_DATA_CONSENT} from '../config/consent';
 import {track} from '../services/analytics';
@@ -303,6 +304,12 @@ export default function ARViewerScreen() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Beta feedback popup once the user leaves the 3D planner, whether they
+  // saved (design / project created) or not. Leaving is the only way out,
+  // so one call on unmount covers both.
+  const {requestFeedbackPrompt} = useFeedbackPrompt();
+  useEffect(() => () => requestFeedbackPrompt(), [requestFeedbackPrompt]);
 
   // Warn before leaving with unsaved work
   useEffect(() => {

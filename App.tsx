@@ -14,6 +14,8 @@ import ThemedToast from './src/components/molecules/ThemedToast';
 import {UserProvider, useUserContext} from './src/context/UserContext';
 import {PlanProvider} from './src/context/PlanContext';
 import UpgradeSheet from './src/components/shared/UpgradeSheet';
+import FeedbackSheet from './src/components/shared/FeedbackSheet';
+import {FeedbackPromptProvider} from './src/context/FeedbackPromptContext';
 import {
   extractAuthError,
   extractRecoveryToken,
@@ -178,6 +180,7 @@ function AppContent() {
           (navigationRef as any).navigate('Settings', {screen: 'Shopping'})
         }
       />
+      <FeedbackSheet />
     </NavigationContainer>
   );
 }
@@ -188,8 +191,10 @@ export default Sentry.wrap(function App() {
       <ThemePreferenceProvider>
         <UserProvider>
           <PlanProvider>
-            <AppContent />
-            <ThemedToast />
+            <FeedbackPromptProvider>
+              <AppContent />
+              <ThemedToast />
+            </FeedbackPromptProvider>
           </PlanProvider>
         </UserProvider>
       </ThemePreferenceProvider>

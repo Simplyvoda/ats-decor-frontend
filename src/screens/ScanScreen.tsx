@@ -25,6 +25,7 @@ import ScanConsentGate from '../components/RoomScanner/ScanConsentGate';
 import {useUserContext} from '../context/UserContext';
 import {goBack} from '../utils/navigation';
 import {track} from '../services/analytics';
+import useFeedbackPromptOnBack from '../hooks/useFeedbackPromptOnBack';
 
 const {RealityKitModule} = NativeModules;
 const ACCENT = '#C4A962';
@@ -34,6 +35,8 @@ export default function ScannerScreen() {
   // When the current scan started, for scan_completed's duration.
   const scanStartedAt = useRef(0);
   const navigation = useNavigation();
+  // Beta feedback popup when the user leaves without finishing a scan.
+  useFeedbackPromptOnBack();
   // The scan started but the camera sends no picture (e.g. the camera is in
   // use by a call, or the iPhone's camera service is stuck until a restart).
   const [cameraProblem, setCameraProblem] = useState(false);

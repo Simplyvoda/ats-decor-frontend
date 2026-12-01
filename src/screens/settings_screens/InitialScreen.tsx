@@ -21,12 +21,14 @@ import {
   ShoppingCart,
   Shield,
   HelpCircle,
+  MessageSquare,
 } from 'lucide-react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import UserAvatar from '../../components/molecules/UserAvatar';
 import {useUserContext} from '../../context/UserContext';
 import AuthService from '../../services/AuthService';
 import {useTheme} from '../../theme/useTheme';
+import {useFeedbackPrompt} from '../../context/FeedbackPromptContext';
 
 // Height of the gold header below the status bar
 const HEADER_HEIGHT = 128;
@@ -38,6 +40,7 @@ const InitialScreen = () => {
   const {user, logoutUser} = useUserContext();
   const [search, setSearch] = useState('');
   const {colors} = useTheme();
+  const {openFeedbackForm} = useFeedbackPrompt();
 
   const iconMap = {
     User,
@@ -211,6 +214,18 @@ const InitialScreen = () => {
             </TouchableOpacity>
           );
         })}
+
+        {/* Beta feedback: opens the Google Form (config/feedback.ts) */}
+        <TouchableOpacity
+          onPress={openFeedbackForm}
+          className="w-full border-[1px] border-[#2C2C2C33] dark:border-night-border dark:bg-night-surface rounded-[16px] flex flex-row items-center p-6 mb-4">
+          <View className="bg-[#C1A36A26] w-[42px] h-[39px] rounded-md flex items-center justify-center">
+            <MessageSquare color={colors.brand} size={18} />
+          </View>
+          <Text className="text-[#2C2C2C] dark:text-night-text-primary text-xl font-cormorant ml-4">
+            Send Beta Feedback
+          </Text>
+        </TouchableOpacity>
 
         {/* Log out */}
         <TouchableOpacity
