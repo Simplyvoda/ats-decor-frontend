@@ -1,4 +1,5 @@
 import React, {useEffect, useRef, useState} from 'react';
+import {openLegal} from '../utils/openLegal';
 import {
   ActivityIndicator,
   Alert,
@@ -24,6 +25,7 @@ import {makeStyles, useTheme} from '../theme/useTheme';
 import {roomDesignParams} from '../utils/designs';
 import {PrimaryButton} from './room_builder/ui';
 import useAfterModalClose from '../hooks/useAfterModalClose';
+import {useFeedbackPrompt} from '../context/FeedbackPromptContext';
 
 // Where every scan and manual build ends: name the room and save it. Only
 // once it's saved can the user start designing in it. A saved room can
@@ -48,6 +50,7 @@ export default function SaveRoomScreen() {
   const [savedRoom, setSavedRoom] = useState<IRoom | null>(null);
   const [popupOpen, setPopupOpen] = useState(false);
   const afterClose = useAfterModalClose();
+  const {requestFeedbackPrompt} = useFeedbackPrompt();
   const [consentBusy, setConsentBusy] = useState(false);
   // Set once the room is saved, or the user chose to leave without it.
   const allowLeave = useRef(false);
@@ -89,7 +92,7 @@ export default function SaveRoomScreen() {
       <ConsentScreen
         icon={ScanLine}
         {...ROOM_DATA_CONSENT}
-        onFootnotePress={() => navigation.navigate('PrivacyPolicy')}
+        onFootnotePress={() => openLegal('privacy')}
         busy={consentBusy}
         onDecline={() => navigation.goBack()}
         onAccept={async () => {
@@ -135,11 +138,19 @@ export default function SaveRoomScreen() {
   // Every choice finishes the save flow, so it's cleared from the stack.
   // The popup closes first: changing screens while it's showing fails on
   // iOS.
-  const leaveTo = (routes: {name: string; params?: object}[]) => {
+  // askFeedback: show the beta feedback popup afterwards (not when going
+  // straight into the 3D planner; it asks when they leave that instead).
+  const leaveTo = (
+    routes: {name: string; params?: object}[],
+    askFeedback = true,
+  ) => {
     setPopupOpen(false);
-    afterClose.run(() =>
-      navigation.reset({index: routes.length - 1, routes}),
-    );
+    afterClose.run(() => {
+      navigation.reset({index: routes.length - 1, routes});
+      if (askFeedback) {
+        requestFeedbackPrompt();
+      }
+    });
   };
 
   const startDesigning = () =>
@@ -147,7 +158,7 @@ export default function SaveRoomScreen() {
     leaveTo([
       {name: 'HomeTabs'},
       {name: 'ARViewer', params: roomDesignParams(savedRoom)},
-    ]);
+    ], false);
 
   const seePlans = () =>
     leaveTo([

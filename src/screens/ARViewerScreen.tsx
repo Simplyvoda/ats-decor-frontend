@@ -5,6 +5,7 @@ import {
   Globe,
   MoreVertical,
   NotebookPen,
+  Flag,
   RotateCcw,
   Save,
   ScanLine,
@@ -12,6 +13,8 @@ import {
   X,
 } from 'lucide-react-native';
 import React, {SetStateAction, useEffect, useRef, useState} from 'react';
+import {openLegal} from '../utils/openLegal';
+import {openModerationMenu} from '../utils/moderationMenu';
 import {
   ActivityIndicator,
   Alert,
@@ -56,6 +59,7 @@ import {images} from '../../assets/constants/images';
 import {makeStyles, useTheme} from '../theme/useTheme';
 import {useUserContext} from '../context/UserContext';
 import {usePlan} from '../context/PlanContext';
+import {useFeedbackPrompt} from '../context/FeedbackPromptContext';
 import ConsentScreen from '../components/shared/ConsentScreen';
 import {ROOM_DATA_CONSENT} from '../config/consent';
 import {track} from '../services/analytics';
@@ -149,10 +153,13 @@ export default function ARViewerScreen() {
   // The saved room this design is in. New designs from a room share its
   // model, so saving sends the room's id rather than a model file.
   const roomId: string | undefined = route.params?.roomId;
-  // Explore/Moodboard open designs for browsing, not editing — nothing
-  // here can be changed, so no furniture editing UI and no "unsaved
-  // changes" prompt on the way out.
+  // Explore/Moodboard open other people's designs for inspiration: you can
+  // look around and keep your own notes on them, nothing else. No
+  // furniture editing, saving or exporting, and no "unsaved changes"
+  // prompt on the way out.
   const viewOnly: boolean = route.params?.viewOnly === true;
+  // Someone else's published design: offer Report / Block in the menu
+  const reportable: boolean = viewOnly && route.params?.reportable === true;
   // Known when opened from Explore/Moodboard, or set after publishing —
   // notes taken here attach to this design automatically
   const [currentDesignId, setCurrentDesignId] = useState<string | null>(
@@ -297,6 +304,12 @@ export default function ARViewerScreen() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Beta feedback popup once the user leaves the 3D planner, whether they
+  // saved (design / project created) or not. Leaving is the only way out,
+  // so one call on unmount covers both.
+  const {requestFeedbackPrompt} = useFeedbackPrompt();
+  useEffect(() => () => requestFeedbackPrompt(), [requestFeedbackPrompt]);
 
   // Warn before leaving with unsaved work
   useEffect(() => {
@@ -551,7 +564,6 @@ export default function ARViewerScreen() {
                 NoteService.createNote({
                   title: d.title,
                   description: d.description,
-                  is_private: d.is_private,
                   project_id: res.data.id,
                   tags: d.tags,
                 }),
@@ -735,8 +747,7 @@ export default function ARViewerScreen() {
             {/* 3-dot dropdown menu */}
             {showToolsMenu && (
               <View style={styles.toolsMenu}>
-                {!viewOnly && (
-                  <TouchableOpacity
+                <TouchableOpacity
                     style={styles.toolsMenuItem}
                     onPress={() => {
                       setShowToolsMenu(false);
@@ -749,6 +760,23 @@ export default function ARViewerScreen() {
                     }}>
                     <NotebookPen color={colors.brand} size={18} />
                     <Text style={styles.toolsMenuText}>Notes</Text>
+                  </TouchableOpacity>
+                {reportable && currentDesignId && (
+                  <TouchableOpacity
+                    style={styles.toolsMenuItem}
+                    onPress={async () => {
+                      setShowToolsMenu(false);
+                      const outcome = await openModerationMenu(
+                        'design',
+                        currentDesignId,
+                      );
+                      // It's hidden for this user now
+                      if (outcome) {
+                        navigation.goBack();
+                      }
+                    }}>
+                    <Flag color={colors.brand} size={18} />
+                    <Text style={styles.toolsMenuText}>Report or block</Text>
                   </TouchableOpacity>
                 )}
                 {!viewOnly && (
@@ -764,14 +792,16 @@ export default function ARViewerScreen() {
                     </Text>
                   </TouchableOpacity>
                 )}
-                <TouchableOpacity
-                  style={styles.toolsMenuItem}
-                  onPress={handleExportPdf}>
-                  <FileDown color={colors.brand} size={18} />
-                  <Text style={styles.toolsMenuText}>
-                    {isExporting ? 'Exporting…' : 'Export PDF'}
-                  </Text>
-                </TouchableOpacity>
+                {!viewOnly && (
+                  <TouchableOpacity
+                    style={styles.toolsMenuItem}
+                    onPress={handleExportPdf}>
+                    <FileDown color={colors.brand} size={18} />
+                    <Text style={styles.toolsMenuText}>
+                      {isExporting ? 'Exporting…' : 'Export PDF'}
+                    </Text>
+                  </TouchableOpacity>
+                )}
               </View>
             )}
 
@@ -861,10 +891,8 @@ export default function ARViewerScreen() {
         <ConsentScreen
           icon={ScanLine}
           {...ROOM_DATA_CONSENT}
-          onFootnotePress={() => {
-            setPub('showConsent')(false);
-            (navigation as any).navigate('PrivacyPolicy');
-          }}
+          // Opens over the consent sheet; Done returns to it
+          onFootnotePress={() => openLegal('privacy')}
           busy={savingConsent}
           onAccept={agreeAndContinue}
           onDecline={() => setPub('showConsent')(false)}

@@ -1,4 +1,4 @@
-import {Compass, Eye, EyeOff, Heart} from 'lucide-react-native';
+import {Compass, Ellipsis, Eye, EyeOff, Heart} from 'lucide-react-native';
 import React, {SetStateAction, useCallback, useEffect, useRef, useState} from 'react';
 import {
   ActivityIndicator,
@@ -20,6 +20,8 @@ import SharedHeader from '../shared/Header';
 import useRefetchOnFocus from '../../hooks/useRefetchOnFocus';
 import {useTheme} from '../../theme/useTheme';
 import {usePlan} from '../../context/PlanContext';
+import AddToBoardSheet from '../(home)/(moodboard)/AddToBoardSheet';
+import {openModerationMenu} from '../../utils/moderationMenu';
 
 const PAGE_SIZE = 12;
 
@@ -27,6 +29,8 @@ export default function ExploreScreen() {
   const {colors} = useTheme();
   const navigation = useNavigation();
   const {gate} = usePlan();
+  // The just-saved design whose boards are being picked
+  const [boardsFor, setBoardsFor] = useState<IDesign | null>(null);
 
   const [feed, setFeed] = useState<{
     designs: IDesign[];
@@ -142,6 +146,16 @@ export default function ExploreScreen() {
         await MoodboardService.unlike(design.id);
       } else {
         await MoodboardService.like(design.id);
+        // Offer to put it on a board straight away
+        Toast.show({
+          type: 'info',
+          text1: 'Saved to your mood board',
+          text2: 'Tap to add it to a board',
+          onPress: () => {
+            Toast.hide();
+            setBoardsFor(design);
+          },
+        });
       }
     } catch {
       // Roll back on failure
@@ -157,6 +171,17 @@ export default function ExploreScreen() {
         ),
       );
       Toast.show({type: 'error', text1: 'Could not update moodboard'});
+    }
+  };
+
+  // Report someone else's design or block its creator. Either way it
+  // leaves this feed now; the server keeps it out of future loads too.
+  const moderate = async (design: IDesign) => {
+    const outcome = await openModerationMenu('design', design.id);
+    if (outcome === 'reported') {
+      setDesigns(prev => prev.filter(d => d.id !== design.id));
+    } else if (outcome === 'blocked') {
+      setDesigns(prev => prev.filter(d => d.user_id !== design.user_id));
     }
   };
 
@@ -204,6 +229,7 @@ export default function ExploreScreen() {
       designName: design.name,
       furnitureLayout: design.furniture_layout,
       viewOnly: true,
+      reportable: !design.is_mine,
     });
   };
 
@@ -255,12 +281,20 @@ export default function ExploreScreen() {
               {item.views_count}
             </Text>
           </View>
-          {item.is_mine && (
+          {item.is_mine ? (
             <TouchableOpacity
               onPress={() => hideFromExplore(item)}
               hitSlop={6}
               className="flex-row items-center bg-[#000000B3] rounded-full px-3 py-1.5">
               <EyeOff size={16} color="white" />
+            </TouchableOpacity>
+          ) : (
+            <TouchableOpacity
+              onPress={() => moderate(item)}
+              hitSlop={6}
+              accessibilityLabel="Report or block"
+              className="flex-row items-center bg-[#000000B3] rounded-full px-3 py-1.5">
+              <Ellipsis size={16} color="white" />
             </TouchableOpacity>
           )}
         </View>
@@ -340,6 +374,10 @@ export default function ExploreScreen() {
             tintColor={colors.brand}
           />
         }
+      />
+      <AddToBoardSheet
+        design={boardsFor}
+        onClose={() => setBoardsFor(null)}
       />
     </View>
   );

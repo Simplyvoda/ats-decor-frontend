@@ -14,6 +14,8 @@ import ThemedToast from './src/components/molecules/ThemedToast';
 import {UserProvider, useUserContext} from './src/context/UserContext';
 import {PlanProvider} from './src/context/PlanContext';
 import UpgradeSheet from './src/components/shared/UpgradeSheet';
+import FeedbackSheet from './src/components/shared/FeedbackSheet';
+import {FeedbackPromptProvider} from './src/context/FeedbackPromptContext';
 import {
   extractAuthError,
   extractRecoveryToken,
@@ -59,13 +61,14 @@ Sentry.init({
   // Enable Logs
   enableLogs: true,
 
-  // Configure Session Replay
-  replaysSessionSampleRate: 0.1,
-  replaysOnErrorSampleRate: 1,
-  integrations: [
-    Sentry.mobileReplayIntegration(),
-    Sentry.feedbackIntegration(),
-  ],
+  // Session Replay (screen recordings) is OFF: it could record the live
+  // camera on the scan screen, which the privacy policy says never
+  // happens, and the <Mask> that hid it stopped scans from starting.
+  // Crash and error reports are unaffected. Turn back on only with
+  // masking tested on a device.
+  replaysSessionSampleRate: 0,
+  replaysOnErrorSampleRate: 0,
+  integrations: [Sentry.feedbackIntegration()],
 
   // uncomment the line below to enable Spotlight (https://spotlightjs.com)
   // spotlight: __DEV__,
@@ -177,6 +180,7 @@ function AppContent() {
           (navigationRef as any).navigate('Settings', {screen: 'Shopping'})
         }
       />
+      <FeedbackSheet />
     </NavigationContainer>
   );
 }
@@ -187,8 +191,10 @@ export default Sentry.wrap(function App() {
       <ThemePreferenceProvider>
         <UserProvider>
           <PlanProvider>
-            <AppContent />
-            <ThemedToast />
+            <FeedbackPromptProvider>
+              <AppContent />
+              <ThemedToast />
+            </FeedbackPromptProvider>
           </PlanProvider>
         </UserProvider>
       </ThemePreferenceProvider>

@@ -27,7 +27,23 @@ fi
 # The Podfile resolves react-native autolinking via node_modules — install
 # JS deps before pod install, not just the pods themselves.
 cd "$CI_PRIMARY_REPOSITORY_PATH"
-npm install
+
+# npm install also downloads files from GitHub (e.g. sharp, used by
+# react-native-bootsplash, fetches libvips from GitHub releases), which
+# occasionally fails for a moment (seen: "Status 618 jwt:expired"). Retry
+# with backoff like pod install below.
+attempt=1
+max_attempts=4
+until npm install; do
+  if [ "$attempt" -ge "$max_attempts" ]; then
+    echo "npm install failed after $attempt attempts" >&2
+    exit 1
+  fi
+  wait_seconds=$((attempt * 20))
+  echo "npm install failed (attempt $attempt/$max_attempts) — retrying in ${wait_seconds}s..." >&2
+  sleep "$wait_seconds"
+  attempt=$((attempt + 1))
+done
 
 cd ios
 

@@ -24,7 +24,12 @@ interface RoomPlanViewProps {
   onExportComplete?: (e: {
     nativeEvent: {json?: string; fileUrl?: string; error?: string};
   }) => void;
+  // Each step of starting a scan, plus "cameraFrames" / "noCameraFrames"
+  // 4 s after the session starts (see RoomplanViewManager.swift).
+  onScanStatus?: (e: {nativeEvent: ScanStatus}) => void;
 }
+
+export type ScanStatus = {step: string; detail: string};
 
 const RoomPlanView = requireNativeComponent<RoomPlanViewProps>('RoomplanView');
 

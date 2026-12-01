@@ -18,6 +18,7 @@ import RoomService from '../services/RoomService';
 import {IRoom} from '../../interface/room.interface';
 import type {SaveRoomParams} from './SaveRoomScreen';
 import {goBack, navigateTo} from '../utils/navigation';
+import useFeedbackPromptOnBack from '../hooks/useFeedbackPromptOnBack';
 import IntroStep from './room_builder/IntroStep';
 import MeasurementsStep from './room_builder/MeasurementsStep';
 import OpeningsStep from './room_builder/OpeningsStep';
@@ -140,6 +141,8 @@ function roomReducer(state: RoomAnswers, action: RoomAction): RoomAnswers {
 
 export default function RoomBuilderScreen() {
   const navigation = useNavigation();
+  // Beta feedback popup when the user leaves the builder.
+  useFeedbackPromptOnBack();
   const editRoom: IRoom | undefined = useRoute<any>().params?.editRoom;
   const styles = useStyles();
   const shared = useSharedStyles();

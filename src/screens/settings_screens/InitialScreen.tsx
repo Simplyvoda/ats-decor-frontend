@@ -6,7 +6,11 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import React, {useState} from 'react';
-import {SafeAreaView} from 'react-native-safe-area-context';
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from 'react-native-safe-area-context';
+import useLightStatusBar from '../../hooks/useLightStatusBar';
 import {goBack, navigateTo} from '../../utils/navigation';
 import {useNavigation} from '@react-navigation/native';
 import {
@@ -17,18 +21,26 @@ import {
   ShoppingCart,
   Shield,
   HelpCircle,
+  MessageSquare,
 } from 'lucide-react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import UserAvatar from '../../components/molecules/UserAvatar';
 import {useUserContext} from '../../context/UserContext';
 import AuthService from '../../services/AuthService';
 import {useTheme} from '../../theme/useTheme';
+import {useFeedbackPrompt} from '../../context/FeedbackPromptContext';
+
+// Height of the gold header below the status bar
+const HEADER_HEIGHT = 128;
 
 const InitialScreen = () => {
+  const insets = useSafeAreaInsets();
+  useLightStatusBar();
   const navigation = useNavigation();
   const {user, logoutUser} = useUserContext();
   const [search, setSearch] = useState('');
   const {colors} = useTheme();
+  const {openFeedbackForm} = useFeedbackPrompt();
 
   const iconMap = {
     User,
@@ -66,9 +78,15 @@ const InitialScreen = () => {
       icon: 'Shield',
       title: 'Security & Privacy',
       subtitle: 'Protect your account and data',
+      // Also what the settings search matches on
       tags: [
         'Password & Security',
         'Privacy Settings',
+        'Blocked Users',
+        'Privacy Policy',
+        'Terms of Use',
+        'Credits & Licences',
+        'Delete Account',
         // 'Data Export', // not implemented on Security & Privacy
       ],
       screen: 'SecurityPrivacy',
@@ -110,8 +128,14 @@ const InitialScreen = () => {
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-offWhite dark:bg-night gap-5">
-      <View className="bg-brand h-32 w-full flex flex-row justify-start  items-center pl-5">
+    <SafeAreaView
+      edges={['bottom', 'left', 'right']}
+      className="flex-1 bg-offWhite dark:bg-night gap-5">
+      {/* Gold header, from the very top of the screen (behind the status
+          bar), as in the design */}
+      <View
+        className="bg-brand w-full flex flex-row justify-start items-center pl-5"
+        style={{height: HEADER_HEIGHT + insets.top, paddingTop: insets.top}}>
         <ChevronLeft
           className="text-white dark:text-night"
           size={24}
@@ -190,6 +214,18 @@ const InitialScreen = () => {
             </TouchableOpacity>
           );
         })}
+
+        {/* Beta feedback: opens the Google Form (config/feedback.ts) */}
+        <TouchableOpacity
+          onPress={openFeedbackForm}
+          className="w-full border-[1px] border-[#2C2C2C33] dark:border-night-border dark:bg-night-surface rounded-[16px] flex flex-row items-center p-6 mb-4">
+          <View className="bg-[#C1A36A26] w-[42px] h-[39px] rounded-md flex items-center justify-center">
+            <MessageSquare color={colors.brand} size={18} />
+          </View>
+          <Text className="text-[#2C2C2C] dark:text-night-text-primary text-xl font-cormorant ml-4">
+            Send Beta Feedback
+          </Text>
+        </TouchableOpacity>
 
         {/* Log out */}
         <TouchableOpacity

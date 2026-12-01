@@ -16,6 +16,7 @@ import RoomPlanView, {
   resetScanningCommand,
   startScanningCommand,
   stopScanningCommand,
+  type ScanStatus,
 } from '../components/RoomScanner/RoomPlanView.native';
 import {INCLUDE_FURNITURE_IN_SCANS} from '../config/scan';
 import {SCAN_TOUR} from '../config/tours';
@@ -24,6 +25,7 @@ import ScanConsentGate from '../components/RoomScanner/ScanConsentGate';
 import {useUserContext} from '../context/UserContext';
 import {goBack} from '../utils/navigation';
 import {track} from '../services/analytics';
+import useFeedbackPromptOnBack from '../hooks/useFeedbackPromptOnBack';
 
 const {RealityKitModule} = NativeModules;
 const ACCENT = '#C4A962';
@@ -33,6 +35,18 @@ export default function ScannerScreen() {
   // When the current scan started, for scan_completed's duration.
   const scanStartedAt = useRef(0);
   const navigation = useNavigation();
+  // Beta feedback popup when the user leaves without finishing a scan.
+  useFeedbackPromptOnBack();
+  // The scan started but the camera sends no picture (e.g. the camera is in
+  // use by a call, or the iPhone's camera service is stuck until a restart).
+  const [cameraProblem, setCameraProblem] = useState(false);
+  const onScanStatus = ({nativeEvent: {step}}: {nativeEvent: ScanStatus}) => {
+    if (step === 'noCameraFrames') {
+      setCameraProblem(true);
+    } else if (step === 'cameraFrames') {
+      setCameraProblem(false);
+    }
+  };
   // processing = the scan is stopped and the 3D file is being written.
   const [{scanning, processing}, setScan] = useState({
     scanning: false,
@@ -81,6 +95,7 @@ export default function ScannerScreen() {
   };
 
   const resetScan = () => {
+    setCameraProblem(false);
     resetScanningCommand(ref);
     scanStartedAt.current = Date.now();
   };
@@ -112,11 +127,14 @@ export default function ScannerScreen() {
     // The scanner (and so the camera) only appears once both consents are in.
     <ScanConsentGate>
       <View style={styles.root}>
+        {/* No Sentry <Mask> around the camera; session replay is off
+            instead (App.tsx), so the live camera is never recorded. */}
         <RoomPlanView
           ref={ref}
           style={StyleSheet.absoluteFill}
           includeFurniture={INCLUDE_FURNITURE_IN_SCANS}
           onExportComplete={onExportComplete}
+          onScanStatus={onScanStatus}
         />
 
         {/* Corner brackets — pure decoration */}
@@ -183,6 +201,29 @@ export default function ScannerScreen() {
             </TouchableOpacity>
           )}
         </SafeAreaView>
+
+        {cameraProblem && !processing && (
+          <View style={styles.cameraProblem}>
+            <View style={styles.cameraProblemCard}>
+              <Text style={styles.cameraProblemTitle}>
+                The camera didn’t start
+              </Text>
+              <Text style={styles.cameraProblemText}>
+                End any calls and close other apps that might be using the
+                camera, then try again. If it still doesn’t start, restart your
+                iPhone.
+              </Text>
+              <TouchableOpacity
+                style={styles.cameraProblemButton}
+                onPress={resetScan}>
+                <Text style={styles.cameraProblemButtonText}>Try again</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={onBackPress}>
+                <Text style={styles.cameraProblemBack}>Go back</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        )}
 
         {processing && (
           <View style={styles.processingOverlay} pointerEvents="auto">
@@ -320,6 +361,42 @@ const styles = StyleSheet.create({
 
   devLink: {color: 'rgba(255,255,255,0.5)', fontSize: 11, marginTop: 4},
 
+  cameraProblem: {
+    ...StyleSheet.absoluteFillObject,
+    justifyContent: 'center',
+    paddingHorizontal: 24,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+  },
+  cameraProblemCard: {
+    backgroundColor: 'white',
+    borderRadius: 16,
+    padding: 20,
+    alignItems: 'center',
+  },
+  cameraProblemTitle: {
+    fontSize: 20,
+    fontWeight: '600',
+    color: '#1A1A1A',
+    marginBottom: 8,
+    textAlign: 'center',
+  },
+  cameraProblemText: {
+    fontSize: 15,
+    lineHeight: 21,
+    color: '#444',
+    textAlign: 'center',
+    marginBottom: 16,
+  },
+  cameraProblemButton: {
+    alignSelf: 'stretch',
+    backgroundColor: ACCENT,
+    borderRadius: 12,
+    paddingVertical: 14,
+    alignItems: 'center',
+    marginBottom: 6,
+  },
+  cameraProblemButtonText: {color: 'white', fontSize: 16, fontWeight: '600'},
+  cameraProblemBack: {color: '#666', fontSize: 15, paddingVertical: 8},
   processingOverlay: {
     position: 'absolute',
     top: 0,

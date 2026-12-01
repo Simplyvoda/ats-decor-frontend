@@ -7,6 +7,7 @@ import {
   User,
 } from 'lucide-react-native';
 import React, {useState} from 'react';
+import TermsNotice from '../../components/molecules/TermsNotice';
 import {Controller, useForm} from 'react-hook-form';
 import {
   Image,
@@ -344,20 +345,7 @@ const SignUp = () => {
                 )}
               </View>
             </View>
-            <Text className="w-full text-black dark:text-night-text">
-              By signing up, you agree to our{' '}
-              <Text
-                className="text-brand"
-                onPress={() => (navigation as any).navigate('TermsOfService')}>
-                Terms and Conditions
-              </Text>{' '}
-              and{' '}
-              <Text
-                className="text-brand"
-                onPress={() => (navigation as any).navigate('PrivacyPolicy')}>
-                Privacy Policy.
-              </Text>
-            </Text>
+            <TermsNotice />
           </View>
           <View className="w-full flex-1 flex-col space-y-4 items-center">
             <PrimaryButton
